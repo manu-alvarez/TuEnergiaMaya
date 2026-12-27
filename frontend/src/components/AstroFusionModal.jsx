@@ -2,11 +2,14 @@ import React, { useState } from 'react';
 import { Modal, Backdrop, Fade, Box, Typography, Button, Select, MenuItem, FormControl, InputLabel, CircularProgress } from '@mui/material';
 import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
 import ModalLayout from './ModalLayout';
+import PersonalAiChoice from './PersonalAiChoice';
+import { personalAiError } from '../services/personalAi';
 
 const AstroFusionModal = ({ open, onClose, kinData }) => {
     const [zodiacSign, setZodiacSign] = useState('');
     const [reading, setReading] = useState(null);
     const [isLoading, setIsLoading] = useState(false);
+    const [usePersonal, setUsePersonal] = useState(false);
 
     const signs = [
         "Aries", "Tauro", "Géminis", "Cáncer", "Leo", "Virgo",
@@ -19,10 +22,10 @@ const AstroFusionModal = ({ open, onClose, kinData }) => {
         setReading(null);
         try {
             const { api } = await import('../services/api');
-            const result = await api.getAstrologyFusion(kinData.kin, zodiacSign);
+            const result = await api.getAstrologyFusion(kinData.kin, zodiacSign, usePersonal);
             setReading(result.response);
         } catch (error) {
-            setReading("Las estrellas están nubladas hoy. No pudimos realizar la fusión. Inténtalo más tarde.");
+            setReading(usePersonal ? personalAiError : "Las estrellas están nubladas hoy. No pudimos realizar la fusión. Inténtalo más tarde.");
         } finally {
             setIsLoading(false);
         }
@@ -71,6 +74,7 @@ const AstroFusionModal = ({ open, onClose, kinData }) => {
                                     </Select>
                                 </FormControl>
 
+                                <PersonalAiChoice selected={usePersonal} disabled={isLoading} onChange={setUsePersonal} />
                                 <Button
                                     variant="contained"
                                     disabled={!zodiacSign}

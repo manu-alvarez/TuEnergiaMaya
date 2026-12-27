@@ -14,12 +14,18 @@ import SendIcon from '@mui/icons-material/Send';
 import CloseIcon from '@mui/icons-material/Close';
 import ChatIcon from '@mui/icons-material/Chat';
 import api from '../services/api';
+import PersonalAiChoice from './PersonalAiChoice';
+import { personalAiError } from '../services/personalAi';
 
 const ChatAssistant = ({ kinData }) => {
     const [isOpen, setIsOpen] = useState(false);
-    const [messages, setMessages] = useState([
-        { id: 1, text: "¡Hola! Soy el Guardián de Tu Energía Maya. Pregúntame lo que necesites sobre sabiduría maya.", sender: 'assistant' }
-    ]);
+    const [usePersonal, setUsePersonal] = useState(false);
+    const welcome = [{ id: 1, text: "¡Hola! Soy el Guardián de Tu Energía Maya. Pregúntame lo que necesites sobre sabiduría maya.", sender: 'assistant' }];
+    // Keep distinct conversation histories. Switching providers never transfers past messages.
+    const [publicMessages, setPublicMessages] = useState(welcome);
+    const [personalMessages, setPersonalMessages] = useState(welcome);
+    const messages = usePersonal ? personalMessages : publicMessages;
+    const setMessages = usePersonal ? setPersonalMessages : setPublicMessages;
     const [inputText, setInputText] = useState("");
     const [isLoading, setIsLoading] = useState(false);
 
@@ -71,7 +77,7 @@ const ChatAssistant = ({ kinData }) => {
                 };
             }
 
-            const response = await api.askAssistant(queryText, cleanHistory, context);
+            const response = await api.askAssistant(queryText, cleanHistory, context, usePersonal);
             const data = response;
 
             if (data.error) throw new Error(data.error);
@@ -84,10 +90,10 @@ const ChatAssistant = ({ kinData }) => {
             setMessages(prev => [...prev, assistantMsg]);
 
         } catch (error) {
-            console.error("Assistant Error:", error);
+            if (!usePersonal) console.error("Assistant Error:", error);
             setMessages(prev => [...prev, {
                 id: Date.now() + 2,
-                text: "Disculpa, he perdido la conexión con la fuente cósmica. Inténtalo de nuevo.",
+                text: usePersonal ? personalAiError : "Disculpa, he perdido la conexión con la fuente cósmica. Inténtalo de nuevo.",
                 sender: 'assistant'
             }]);
         } finally {
@@ -128,6 +134,11 @@ const ChatAssistant = ({ kinData }) => {
                             <CloseIcon fontSize="small" />
                         </IconButton>
                     </Box>
+
+                    <PersonalAiChoice compact selected={usePersonal} disabled={isLoading} onChange={(value) => {
+                        if (value !== usePersonal) setInputText("");
+                        setUsePersonal(value);
+                    }} />
 
                     {/* Messages Body */}
                     <Box sx={{ flex: 1, overflowY: 'auto', p: 2, display: 'flex', flexDirection: 'column', gap: 2 }}>

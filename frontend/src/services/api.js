@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { personalChat } from './personalAi.js';
 
 // API keys must be set in .env.local — never hardcode them here
 
@@ -64,13 +65,19 @@ export const api = {
     },
 
     // AI Assistant (Gemini Principal con Fallback a Groq)
-    askAssistant: async (text, history = [], context = null) => {
+    askAssistant: async (text, history = [], context = null, usePersonal = false) => {
         
         let systemPrompt = "Eres el Guardián de Tu Energía Maya, un experto en el Tzolkin, el Sincronario Maya y la Ley del Tiempo. Responde de forma breve, con un tono místico, pero accesible, directo, empático y práctico. Ayuda al usuario a entender su energía y cómo aplicarla en su día a día. Usa un lenguaje que cualquiera pueda entender.";
         
         if (context) {
             systemPrompt += `\n\nEl usuario está viendo la siguiente información en este momento:\nKin: ${context.kinNumber} (${context.seal} ${context.tone} ${context.color})\nAfirmación del Kin: "${context.affirmation}"\nFecha mostrada: ${context.date}\nPuedes usar esta información si el usuario hace preguntas generales sobre "el día de hoy" o "mi energía".`;
         }
+
+        if (usePersonal) return personalChat([
+            { role: 'system', content: systemPrompt },
+            ...history.map(msg => ({ role: msg.role === 'assistant' ? 'assistant' : 'user', content: msg.content })),
+            { role: 'user', content: text }
+        ], 0.7, 3000);
 
         // 1. INTENTO PRINCIPAL: GEMINI
         try {
@@ -144,7 +151,7 @@ export const api = {
     },
 
     // AI Oracle Reading
-    getOracleReading: async (kinData) => {
+    getOracleReading: async (kinData, usePersonal = false) => {
         const { guide, analog, antipode, occult } = kinData.oracle;
         
         const systemPrompt = `Eres el Guardián de Tu Energía Maya. El usuario te pide una lectura profunda de su Oráculo de la Quinta Fuerza.
@@ -156,6 +163,11 @@ Antípoda (Su desafío y motor): ${antipode.name}
 Oculto (Su poder mágico e inconsciente): ${occult.name}
 
 Genera una lectura unificada de máximo 3-4 párrafos explicando cómo interactúan estas energías para el usuario hoy. No hagas listas, hazlo en formato de lectura fluida.`;
+
+        if (usePersonal) return personalChat([
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: 'Por favor, léeme el oráculo.' }
+        ], 0.8, 3000);
 
         try {
             const geminiKey = import.meta.env.VITE_GEMINI_API_KEY || '';
@@ -208,13 +220,18 @@ Genera una lectura unificada de máximo 3-4 párrafos explicando cómo interact�
     // 1. Audio TTS (Nativo del Navegador, gestionado en el componente)
     
     // 2. Observatorio Sincrónico (Tavily + Gemini/Groq)
-    getObservatorio: async (kinData) => {
+    getObservatorio: async (kinData, usePersonal = false) => {
         try {
             const systemPrompt = `Eres el Observador Galáctico. Vas a recibir la información del Kin maya del día (la energía actual).
 Kin de hoy: ${kinData.seal_name} ${kinData.tone_name}.
 
 Tu tarea: Identifica a 2 o 3 personajes históricos, famosos o actuales relevantes que hayan nacido bajo este mismo Kin, o cuya vida, obra y legado representen fuertemente esta energía.
 Explica en 2 o 3 párrafos fluidos y místicos por qué la vida o los logros de estos personajes son un claro ejemplo de la manifestación de este Kin. Si no encuentras personajes exactos de este Kin, elige aquellos que encarnen la energía de su Sello Solar (${kinData.seal_name}). No uses listas con viñetas, redacta la respuesta como un relato fluido y cautivador.`;
+
+            if (usePersonal) return { ...await personalChat([
+                { role: 'system', content: systemPrompt + '\nDistingue coincidencias históricas verificadas de analogías simbólicas. No inventes fechas ni nombres; reconoce si no puedes verificarlos.' },
+                { role: 'user', content: 'Revélame las sincronías históricas de este Kin.' }
+            ], 0.7, 3000), news: null };
 
             // Interpret with Gemini
             try {
@@ -252,19 +269,25 @@ Explica en 2 o 3 párrafos fluidos y místicos por qué la vida o los logros de 
                 return { response: groqResponse.data.choices[0].message.content, news: null };
             }
         } catch (error) {
+            if (usePersonal) throw error;
             console.error("Error en Observatorio", error);
             throw new Error("No pudimos conectar con el Observatorio en este momento.");
         }
     },
 
     // 3. Astrología Sincromágica (Gemini/Groq)
-    getAstrologyFusion: async (kinData, zodiacSign) => {
+    getAstrologyFusion: async (kinData, zodiacSign, usePersonal = false) => {
         try {
             const systemPrompt = `Eres un sabio que domina tanto la Astrología Occidental como el Sincronario Maya.
 El usuario tiene el Signo Zodiacal: ${zodiacSign}.
 Y su Kin Maya es: ${kinData.seal_name} ${kinData.tone_name}.
 
 Explica en 2 o 3 párrafos poéticos, profundos y accesibles cómo se fusionan la energía de su signo zodiacal y su kin maya, cuáles son sus mayores dones combinados y qué reto principal enfrentan.`;
+
+            if (usePersonal) return personalChat([
+                { role: 'system', content: systemPrompt },
+                { role: 'user', content: 'Revela la fusión de mis estrellas.' }
+            ], 0.7, 3000);
 
             try {
                 const geminiKey = import.meta.env.VITE_GEMINI_API_KEY || '';
@@ -303,19 +326,25 @@ Explica en 2 o 3 párrafos poéticos, profundos y accesibles cómo se fusionan l
                 return { response: groqResponse.data.choices[0].message.content };
             }
         } catch (error) {
+            if (usePersonal) throw error;
             console.error("Error en Astrología", error);
             throw new Error("No pudimos alinear los astros en este momento.");
         }
     },
 
     // 4. Lectura con Alma de Arquetipos Galácticos
-    getArchetypeReading: async (archetype, userKin) => {
+    getArchetypeReading: async (archetype, userKin, usePersonal = false) => {
         try {
             const systemPrompt = `Eres el guardián de la memoria cósmica.
 El usuario (con Kin ${userKin}) quiere conectar con el Arquetipo Galáctico: ${archetype.archetype} (${archetype.hunabKuName}).
 Poema base del arquetipo: "${archetype.poem}"
 
 Explica en 2 o 3 párrafos con alma, magia y palabras sencillas el sentido y propósito de este arquetipo en su vida.`;
+
+            if (usePersonal) return personalChat([
+                { role: 'system', content: systemPrompt },
+                { role: 'user', content: 'Revélame el propósito de mi arquetipo.' }
+            ], 0.7, 3000);
 
             try {
                 const geminiKey = import.meta.env.VITE_GEMINI_API_KEY || '';
@@ -354,6 +383,7 @@ Explica en 2 o 3 párrafos con alma, magia y palabras sencillas el sentido y pro
                 return { response: groqResponse.data.choices[0].message.content };
             }
         } catch (error) {
+            if (usePersonal) throw error;
             console.error("Error en Arquetipos", error);
             throw new Error("No pudimos conectar con la memoria cósmica.");
         }

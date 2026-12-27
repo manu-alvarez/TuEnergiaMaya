@@ -3,28 +3,33 @@ import { Modal, Backdrop, Fade, Box, Typography, Button, CircularProgress } from
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import PublicIcon from '@mui/icons-material/Public';
 import ModalLayout from './ModalLayout';
+import PersonalAiChoice from './PersonalAiChoice';
+import { hasPersonalAiSession, personalAiError } from '../services/personalAi';
 
 const ObservatorioModal = ({ open, onClose, kinData, onOpenAstro }) => {
     const [newsData, setNewsData] = useState(null);
     const [reading, setReading] = useState(null);
     const [isLoading, setIsLoading] = useState(false);
+    const [usePersonal, setUsePersonal] = useState(false);
+    const ownSession = hasPersonalAiSession();
 
     useEffect(() => {
-        if (open && !reading && !isLoading) {
+        if (open && !reading && !isLoading && !ownSession && !usePersonal) {
             fetchObservatorio();
         }
     }, [open]);
 
-    const fetchObservatorio = async () => {
+    const fetchObservatorio = async (personal = false) => {
         if (!kinData?.kin) return;
         setIsLoading(true);
+        setReading(null);
         try {
             const { api } = await import('../services/api');
-            const result = await api.getObservatorio(kinData.kin);
+            const result = await api.getObservatorio(kinData.kin, personal);
             setReading(result.response);
             setNewsData(result.news);
         } catch (error) {
-            setReading("El observatorio está en mantenimiento y no pudimos sincronizar con las noticias globales. Inténtalo más tarde.");
+            setReading(personal ? personalAiError : "El observatorio está en mantenimiento y no pudimos sincronizar con las noticias globales. Inténtalo más tarde.");
         } finally {
             setIsLoading(false);
         }
@@ -49,6 +54,15 @@ const ObservatorioModal = ({ open, onClose, kinData, onOpenAstro }) => {
                         onClose={onClose}
                         maxWidth="sm"
                     >
+                        {(ownSession || usePersonal) && (
+                            <Box sx={{ textAlign: 'center', mb: 3 }}>
+                                <PersonalAiChoice selected={usePersonal} disabled={isLoading} onChange={setUsePersonal} />
+                                <Button variant="outlined" size="small" disabled={isLoading || !kinData?.kin}
+                                    onClick={() => fetchObservatorio(usePersonal)} sx={{ color: '#00c8ff' }}>
+                                    {usePersonal ? 'Consultar DeepSeek personal' : 'Consultar IA habitual'}
+                                </Button>
+                            </Box>
+                        )}
                         {isLoading ? (
                             <Box sx={{ py: 6, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                                 <CircularProgress sx={{ color: '#00c8ff', mb: 3 }} />
