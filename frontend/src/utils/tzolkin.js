@@ -293,6 +293,8 @@ export const calculateKin = (date) => {
     // Target Date - Normalized from input to UTC Noon
     // We use local components to ensure the Kin changes at local midnight
     const targetDate = getNoonUTC(date);
+    if (!Number.isFinite(targetDate.getTime())) return 0;
+    if (targetDate.getUTCMonth()===1&&targetDate.getUTCDate()===29) return 0;
 
     const diffTime = targetDate.getTime() - refDate.getTime();
     let diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
@@ -309,6 +311,7 @@ export const calculateKin = (date) => {
 };
 
 export const getKinConfig = (kinNumber) => {
+    if(!Number.isInteger(kinNumber)||kinNumber<1||kinNumber>260)return null;
     const toneIdx = ((kinNumber - 1) % 13);
     const sealIdx = ((kinNumber - 1) % 20);
     const seal = sealsData[sealIdx];

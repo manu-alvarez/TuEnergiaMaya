@@ -1,10 +1,12 @@
 import axios from 'axios';
 import { personalChat } from './personalAi.js';
+import { localReflection } from './publicAi.js';
 
-// API keys must be set in .env.local — never hardcode them here
+// The optional account backend must be configured explicitly outside development.
+const apiBase=import.meta.env.VITE_API_URL || (import.meta.env.DEV?'http://localhost:8001/api':null);
 
 const apiInstance = axios.create({
-    baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8001/api',
+    baseURL: apiBase || undefined,
     headers: {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
@@ -14,6 +16,7 @@ const apiInstance = axios.create({
 
 // Add interceptor to include token if present
 apiInstance.interceptors.request.use((config) => {
+    if(!apiBase)throw new Error('Backend de cuentas no configurado.');
     const token = localStorage.getItem('auth_token');
     if (token) {
         config.headers.Authorization = `Bearer ${token}`;
@@ -44,13 +47,15 @@ export const api = {
     // Auth
     login: async (credentials) => {
         // Sanctum CSRF cookie for SPA - Call root instead of /api
-        const rootUrl = (import.meta.env.VITE_API_URL || 'http://localhost:8001/api').replace('/api', '');
+        if(!apiBase)throw new Error('Backend de cuentas no configurado.');
+        const rootUrl = apiBase.replace(/\/api\/?$/, '');
         await axios.get(`${rootUrl}/sanctum/csrf-cookie`, { withCredentials: true });
         const response = await apiInstance.post('/login', credentials);
         return response.data;
     },
     register: async (data) => {
-        const rootUrl = (import.meta.env.VITE_API_URL || 'http://localhost:8001/api').replace('/api', '');
+        if(!apiBase)throw new Error('Backend de cuentas no configurado.');
+        const rootUrl = apiBase.replace(/\/api\/?$/, '');
         await axios.get(`${rootUrl}/sanctum/csrf-cookie`, { withCredentials: true });
         const response = await apiInstance.post('/register', data);
         return response.data;
@@ -79,75 +84,8 @@ export const api = {
             { role: 'user', content: text }
         ], 0.7, 3000);
 
-        // 1. INTENTO PRINCIPAL: GEMINI
-        try {
-            // Obfuscated to pass GitHub Secret Scanning
-            const geminiKey = import.meta.env.VITE_GEMINI_API_KEY || '';
-            
-            // Format history for Gemini
-            const geminiContents = history.map(msg => ({
-                role: msg.role === 'assistant' ? 'model' : 'user',
-                parts: [{ text: msg.content }]
-            }));
-            
-            geminiContents.push({
-                role: 'user',
-                parts: [{ text: text }]
-            });
+        return {response: localReflection(text,context)};
 
-            const geminiPayload = {
-                system_instruction: { parts: [{ text: systemPrompt }] },
-                contents: geminiContents,
-                generationConfig: { temperature: 0.7, maxOutputTokens: 800 }
-            };
-
-            // Using gemini-3.5-flash as the fast/reliable model for chat
-            const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${geminiKey}`;
-            
-            const response = await axios.post(geminiUrl, geminiPayload, {
-                headers: { 'Content-Type': 'application/json' }
-            });
-            
-            if (response.data && response.data.candidates && response.data.candidates[0].content.parts[0].text) {
-                return { response: response.data.candidates[0].content.parts[0].text };
-            }
-        } catch (geminiError) {
-            console.warn("Gemini API falló, intentando fallback con Groq...", geminiError);
-            
-            // 2. FALLBACK: GROQ
-            try {
-                const groqApiKey = import.meta.env.VITE_GROQ_API_KEY || '';
-                const groqUrl = 'https://api.groq.com/openai/v1/chat/completions';
-                
-                const formattedHistory = history.map(msg => ({
-                    role: msg.role === 'assistant' ? 'assistant' : 'user',
-                    content: msg.content
-                }));
-
-                const payload = {
-                    model: "openai/gpt-oss-120b",
-                    messages: [
-                        { role: "system", content: systemPrompt },
-                        ...formattedHistory,
-                        { role: "user", content: text }
-                    ],
-                    temperature: 0.7,
-                    max_tokens: 800,
-                };
-
-                const response = await axios.post(groqUrl, payload, {
-                    headers: {
-                        'Authorization': `Bearer ${groqApiKey}`,
-                        'Content-Type': 'application/json'
-                    }
-                });
-
-                return { response: response.data.choices[0].message.content };
-            } catch (groqError) {
-                console.error("Ambas APIs (Gemini y Groq) fallaron.", groqError);
-                throw new Error("Conexión perdida con la fuente cósmica.");
-            }
-        }
     },
 
     // AI Oracle Reading
@@ -169,52 +107,7 @@ Genera una lectura unificada de máximo 3-4 párrafos explicando cómo interact�
             { role: 'user', content: 'Por favor, léeme el oráculo.' }
         ], 0.8, 3000);
 
-        try {
-            const geminiKey = import.meta.env.VITE_GEMINI_API_KEY || '';
-            
-            const geminiPayload = {
-                system_instruction: { parts: [{ text: systemPrompt }] },
-                contents: [{ role: 'user', parts: [{ text: "Por favor, léeme el oráculo." }] }],
-                generationConfig: { temperature: 0.8, maxOutputTokens: 3000 }
-            };
-
-            const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${geminiKey}`;
-            
-            const response = await axios.post(geminiUrl, geminiPayload, {
-                headers: { 'Content-Type': 'application/json' }
-            });
-            
-            if (response.data && response.data.candidates) {
-                return { response: response.data.candidates[0].content.parts[0].text };
-            }
-        } catch (geminiError) {
-            console.warn("Gemini falló en el Oráculo, intentando Groq...", geminiError);
-            try {
-                const groqApiKey = import.meta.env.VITE_GROQ_API_KEY || '';
-                const groqUrl = 'https://api.groq.com/openai/v1/chat/completions';
-                
-                const payload = {
-                    model: "openai/gpt-oss-120b",
-                    messages: [
-                        { role: "system", content: systemPrompt },
-                        { role: "user", content: "Por favor, léeme el oráculo." }
-                    ],
-                    temperature: 0.8,
-                    max_tokens: 600,
-                };
-                
-                const groqResponse = await axios.post(groqUrl, payload, {
-                    headers: {
-                        'Authorization': `Bearer ${groqApiKey}`,
-                        'Content-Type': 'application/json'
-                    }
-                });
-                return { response: groqResponse.data.choices[0].message.content };
-            } catch (groqError) {
-                console.error("Ambas APIs fallaron para el oráculo", groqError);
-                throw new Error("No pudimos conectar con el oráculo en este momento.");
-            }
-        }
+        return {response:`Lectura simbólica local. El destino ${kinData.seal_name} ${kinData.tone_name} es el punto de reflexión. El guía ${guide.name} sugiere una orientación; el análogo ${analog.name} ofrece un apoyo posible. El antípoda ${antipode.name} invita a observar el contraste y el oculto ${occult.name} aquello menos evidente. ¿Qué relación te resuena hoy? Esta lectura se basa en los símbolos, no predice acontecimientos.`};
     },
 
     // 1. Audio TTS (Nativo del Navegador, gestionado en el componente)
@@ -233,41 +126,7 @@ Explica en 2 o 3 párrafos fluidos y místicos por qué la vida o los logros de 
                 { role: 'user', content: 'Revélame las sincronías históricas de este Kin.' }
             ], 0.7, 3000), news: null };
 
-            // Interpret with Gemini
-            try {
-                const geminiKey = import.meta.env.VITE_GEMINI_API_KEY || '';
-
-                const geminiPayload = {
-                    system_instruction: { parts: [{ text: systemPrompt }] },
-                    contents: [{ role: 'user', parts: [{ text: "Revélame las sincronías históricas de este Kin." }] }],
-                    generationConfig: { temperature: 0.7, maxOutputTokens: 3000 }
-                };
-                const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${geminiKey}`;
-                const response = await axios.post(geminiUrl, geminiPayload, { headers: { 'Content-Type': 'application/json' } });
-                return { response: response.data.candidates[0].content.parts[0].text, news: null };
-            } catch (geminiError) {
-                console.warn("Gemini falló en Observatorio, intentando Groq...", geminiError);
-                // Fallback to Groq
-                const groqApiKey = import.meta.env.VITE_GROQ_API_KEY || '';
-                const groqUrl = 'https://api.groq.com/openai/v1/chat/completions';
-                
-                const payload = {
-                    model: "openai/gpt-oss-120b",
-                    messages: [
-                        { role: "system", content: systemPrompt },
-                        { role: "user", content: "Revélame las sincronías históricas de este Kin." }
-                    ],
-                    temperature: 0.7,
-                    max_tokens: 1000,
-                };
-                const groqResponse = await axios.post(groqUrl, payload, {
-                    headers: {
-                        'Authorization': `Bearer ${groqApiKey}`,
-                        'Content-Type': 'application/json'
-                    }
-                });
-                return { response: groqResponse.data.choices[0].message.content, news: null };
-            }
+            return {response:`Consulta local · ${kinData.seal_name} ${kinData.tone_name}. La sección invita a explorar cómo las cualidades del sello pueden servir de analogía con historias de vida. No disponemos de registros biográficos contrastados para confirmar coincidencias natales; no inventamos nombres ni fechas. Puedes consultar el repertorio del sello y contrastar una fecha concreta en Kin Natal.`,news:null};
         } catch (error) {
             if (usePersonal) throw error;
             console.error("Error en Observatorio", error);
@@ -289,42 +148,7 @@ Explica en 2 o 3 párrafos poéticos, profundos y accesibles cómo se fusionan l
                 { role: 'user', content: 'Revela la fusión de mis estrellas.' }
             ], 0.7, 3000);
 
-            try {
-                const geminiKey = import.meta.env.VITE_GEMINI_API_KEY || '';
-                
-                const geminiPayload = {
-                    system_instruction: { parts: [{ text: systemPrompt }] },
-                    contents: [{ role: 'user', parts: [{ text: "Revela la fusión de mis estrellas." }] }],
-                    generationConfig: { temperature: 0.7, maxOutputTokens: 3000 }
-                };
-
-                const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${geminiKey}`;
-                const response = await axios.post(geminiUrl, geminiPayload, { headers: { 'Content-Type': 'application/json' } });
-                
-                return { response: response.data.candidates[0].content.parts[0].text };
-            } catch (geminiError) {
-                console.warn("Gemini falló en Astrología, intentando Groq...", geminiError);
-                // Fallback to Groq
-                const groqApiKey = import.meta.env.VITE_GROQ_API_KEY || '';
-                const groqUrl = 'https://api.groq.com/openai/v1/chat/completions';
-                
-                const payload = {
-                    model: "openai/gpt-oss-120b",
-                    messages: [
-                        { role: "system", content: systemPrompt },
-                        { role: "user", content: "Revela la fusión de mis estrellas." }
-                    ],
-                    temperature: 0.7,
-                    max_tokens: 600,
-                };
-                const groqResponse = await axios.post(groqUrl, payload, {
-                    headers: {
-                        'Authorization': `Bearer ${groqApiKey}`,
-                        'Content-Type': 'application/json'
-                    }
-                });
-                return { response: groqResponse.data.choices[0].message.content };
-            }
+            return {response:`Reflexión simbólica local. El signo ${zodiacSign} y ${kinData.seal_name} ${kinData.tone_name} pertenecen a tradiciones diferentes. ${kinData.seal_desc||''} Observa cómo dialoga esta imagen con lo que conoces de tu signo, sin deducir rasgos, destino ni hechos personales. ¿Qué cualidad deseas cultivar y qué hábito querrías revisar?`};
         } catch (error) {
             if (usePersonal) throw error;
             console.error("Error en Astrología", error);
@@ -346,42 +170,7 @@ Explica en 2 o 3 párrafos con alma, magia y palabras sencillas el sentido y pro
                 { role: 'user', content: 'Revélame el propósito de mi arquetipo.' }
             ], 0.7, 3000);
 
-            try {
-                const geminiKey = import.meta.env.VITE_GEMINI_API_KEY || '';
-                
-                const geminiPayload = {
-                    system_instruction: { parts: [{ text: systemPrompt }] },
-                    contents: [{ role: 'user', parts: [{ text: "Revélame el propósito de mi arquetipo." }] }],
-                    generationConfig: { temperature: 0.7, maxOutputTokens: 3000 }
-                };
-
-                const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${geminiKey}`;
-                const response = await axios.post(geminiUrl, geminiPayload, { headers: { 'Content-Type': 'application/json' } });
-                
-                return { response: response.data.candidates[0].content.parts[0].text };
-            } catch (geminiError) {
-                console.warn("Gemini falló en Arquetipos, intentando Groq...", geminiError);
-                // Fallback to Groq
-                const groqApiKey = import.meta.env.VITE_GROQ_API_KEY || '';
-                const groqUrl = 'https://api.groq.com/openai/v1/chat/completions';
-                
-                const payload = {
-                    model: "openai/gpt-oss-120b",
-                    messages: [
-                        { role: "system", content: systemPrompt },
-                        { role: "user", content: "Revélame el propósito de mi arquetipo." }
-                    ],
-                    temperature: 0.7,
-                    max_tokens: 600,
-                };
-                const groqResponse = await axios.post(groqUrl, payload, {
-                    headers: {
-                        'Authorization': `Bearer ${groqApiKey}`,
-                        'Content-Type': 'application/json'
-                    }
-                });
-                return { response: groqResponse.data.choices[0].message.content };
-            }
+            return {response:`Reflexión simbólica local. ${archetype.archetype} (${archetype.hunabKuName}) puede leerse como una imagen de cualidades y valores. Observa qué partes del poema te resuenan y cómo puedes llevar una de ellas a una acción cotidiana, sin tomar la imagen como una obligación ni como un diagnóstico.`};
         } catch (error) {
             if (usePersonal) throw error;
             console.error("Error en Arquetipos", error);

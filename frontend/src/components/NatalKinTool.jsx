@@ -9,6 +9,7 @@ import ModalLayout from './ModalLayout';
 const NatalKinTool = ({ onClose }) => {
     const [birthDate, setBirthDate] = useState('');
     const [result, setResult] = useState(null);
+    const [dateNotice,setDateNotice]=useState('');
     const [transitResult, setTransitResult] = useState(null);
     const [showTransit, setShowTransit] = useState(false);
 
@@ -18,7 +19,11 @@ const NatalKinTool = ({ onClose }) => {
             return;
         }
 
-        const birthDateObj = new Date(birthDate);
+        const [year,month,day]=birthDate.split('-').map(Number);
+        const birthDateObj = new Date(year,month-1,day);
+        setDateNotice('');
+        if(birthDateObj.getFullYear()!==year||birthDateObj.getMonth()!==month-1||birthDateObj.getDate()!==day){setResult(null);setDateNotice('Fecha no válida.');return;}
+        if(month===2&&day===29){setResult(null);setTransitResult(null);setDateNotice('29 de febrero: día fuera de cuenta (0.0). Según Fundación para la Ley del Tiempo, para nacimiento antes del mediodía consulta 28/02 y después consulta 01/03. No se asigna Kin sin esa elección.');return;}
         const kinNumber = calculateKin(birthDateObj);
         const config = getKinConfig(kinNumber);
 
@@ -94,6 +99,7 @@ const NatalKinTool = ({ onClose }) => {
                 </Button>
             </Box>
 
+            {dateNotice && <Typography role="status" sx={{mb:2,color:'#00c8ff'}}>{dateNotice} <a href="https://lawoftime.org/decode/" target="_blank" rel="noopener noreferrer">Fuente</a></Typography>}
             {result && (
                 <Fade in={!!result}>
                     <Box sx={{ mt: 2 }}>

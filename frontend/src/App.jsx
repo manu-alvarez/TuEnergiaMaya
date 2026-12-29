@@ -71,6 +71,7 @@ function App() {
     selectedDate.setHours(0, 0, 0, 0)
     const kinNumber = calculateKin(selectedDate)
     const config = getKinConfig(kinNumber)
+    if (!config) { setKinData({ date:selectedDate.toISOString(), kin_number:0, kin:null }); setLoading(false); setShowDetails(false); return; }
     const extraInfo = dailyData[kinNumber] || {}
     setKinData({
       date: selectedDate.toISOString(),
@@ -133,6 +134,14 @@ function App() {
           <Box className="glass-card" sx={{ p: 4, textAlign: 'center' }}>
             <CircularProgress size={60} thickness={2} sx={{ color: '#00c8ff', mb: 2 }} />
             <Typography variant="body1" sx={{ color: 'white', opacity: 0.7, fontFamily: 'Cinzel' }}>Sincronizando energía...</Typography>
+          </Box>
+        ) : kinData?.kin_number === 0 ? (
+          <Box className="glass-card" sx={{ p:4,textAlign:'center' }}>
+            <Typography variant="h4" sx={{ fontFamily:'Cinzel',color:'#00c8ff' }}>0.0 · Hunab Ku</Typography>
+            <Typography sx={{ my:2 }}>El 29 de febrero es un día fuera del conteo Dreamspell, sin sello, tono ni oráculo propios.</Typography>
+            <Typography component="a" href="https://lawoftime.org/decode/" target="_blank" rel="noopener noreferrer" sx={{ color:'#00c8ff' }}>Fuente: Fundación para la Ley del Tiempo</Typography>
+            <Box sx={{ my:2 }}><input aria-label="Elegir otra fecha" type="date" onChange={handleDateChange}/></Box>
+            <Button onClick={()=>updateKinForDate(new Date())}>Volver a hoy</Button>
           </Box>
         ) : kinData?.kin ? (
           <Fade in={true} timeout={1000}>
@@ -586,11 +595,11 @@ function App() {
 
       {/* Fusión Astrológica */}
       <Suspense fallback={null}>
-        {kinData && <AstroFusionModal open={showAstroFusion} onClose={() => setShowAstroFusion(false)} kinData={kinData} />}
+        {kinData?.kin && <AstroFusionModal open={showAstroFusion} onClose={() => setShowAstroFusion(false)} kinData={kinData} />}
       </Suspense>
 
       <Suspense fallback={null}>
-        <ChatAssistant currentKin={kinData?.kin} />
+        <ChatAssistant kinData={kinData} />
       </Suspense>
       <PWAPrompt />
     </Box>

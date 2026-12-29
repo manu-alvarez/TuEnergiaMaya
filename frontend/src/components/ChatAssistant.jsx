@@ -15,11 +15,16 @@ import CloseIcon from '@mui/icons-material/Close';
 import ChatIcon from '@mui/icons-material/Chat';
 import api from '../services/api';
 import PersonalAiChoice from './PersonalAiChoice';
+import PublicAiChoice from './PublicAiChoice';
+import {sendPublicReflection} from '../services/publicAi.js';
 import { personalAiError } from '../services/personalAi';
 
 const ChatAssistant = ({ kinData }) => {
     const [isOpen, setIsOpen] = useState(false);
     const [usePersonal, setUsePersonal] = useState(false);
+    const [usePublic,setUsePublic]=useState(false);
+    const [publicToken,setPublicToken]=useState('');
+    const [resetPublic,setResetPublic]=useState(0);
     const welcome = [{ id: 1, text: "¡Hola! Soy el Guardián de Tu Energía Maya. Pregúntame lo que necesites sobre sabiduría maya.", sender: 'assistant' }];
     // Keep distinct conversation histories. Switching providers never transfers past messages.
     const [publicMessages, setPublicMessages] = useState(welcome);
@@ -40,7 +45,7 @@ const ChatAssistant = ({ kinData }) => {
     }, [messages]);
 
     const handleSend = async () => {
-        if (!inputText.trim()) return;
+        if (!inputText.trim() || isLoading || (usePublic&&!usePersonal&&!publicToken)) return;
 
         const userMsg = {
             id: Date.now(),
@@ -77,7 +82,9 @@ const ChatAssistant = ({ kinData }) => {
                 };
             }
 
-            const response = await api.askAssistant(queryText, cleanHistory, context, usePersonal);
+            const response = usePublic&&!usePersonal
+                ? {response:await sendPublicReflection(queryText,publicToken,true)}
+                : await api.askAssistant(queryText, cleanHistory, context, usePersonal);
             const data = response;
 
             if (data.error) throw new Error(data.error);
@@ -93,10 +100,11 @@ const ChatAssistant = ({ kinData }) => {
             if (!usePersonal) console.error("Assistant Error:", error);
             setMessages(prev => [...prev, {
                 id: Date.now() + 2,
-                text: usePersonal ? personalAiError : "Disculpa, he perdido la conexión con la fuente cósmica. Inténtalo de nuevo.",
+                text: usePersonal ? personalAiError : (usePublic ? (error?.message || "IA pública no disponible.") : "El repertorio local no ofrece respuesta para esta consulta."),
                 sender: 'assistant'
             }]);
         } finally {
+            if(usePublic&&!usePersonal){setPublicToken('');setResetPublic(v=>v+1);}
             setIsLoading(false);
         }
     };
@@ -111,7 +119,7 @@ const ChatAssistant = ({ kinData }) => {
                         bottom: 80,
                         right: 0,
                         width: { xs: 'calc(100vw - 40px)', sm: 350 },
-                        height: 500,
+                        height: 'min(640px, calc(100dvh - 110px))',
                         bgcolor: 'rgba(15, 15, 30, 0.95)',
                         border: '1px solid rgba(0, 200, 255, 0.3)',
                         borderRadius: 4,
@@ -137,9 +145,11 @@ const ChatAssistant = ({ kinData }) => {
 
                     <PersonalAiChoice compact selected={usePersonal} disabled={isLoading} onChange={(value) => {
                         if (value !== usePersonal) setInputText("");
+                        if(value)setUsePublic(false);
                         setUsePersonal(value);
                     }} />
 
+                    {!usePersonal&&<PublicAiChoice open={isOpen} disabled={isLoading} selected={usePublic} onSelect={setUsePublic} onToken={setPublicToken} reset={resetPublic}/>}
                     {/* Messages Body */}
                     <Box sx={{ flex: 1, overflowY: 'auto', p: 2, display: 'flex', flexDirection: 'column', gap: 2 }}>
                         {messages.map((msg) => (
@@ -198,7 +208,7 @@ const ChatAssistant = ({ kinData }) => {
                             InputProps={{
                                 endAdornment: (
                                     <InputAdornment position="end">
-                                        <IconButton onClick={() => handleSend()} sx={{ color: '#00c8ff' }} disabled={!inputText.trim() || isLoading}>
+                                        <IconButton onClick={() => handleSend()} sx={{ color: '#00c8ff' }} disabled={!inputText.trim() || isLoading || (usePublic&&!usePersonal&&!publicToken)}>
                                             <SendIcon />
                                         </IconButton>
                                     </InputAdornment>

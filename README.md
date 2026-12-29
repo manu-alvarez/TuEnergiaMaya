@@ -256,3 +256,9 @@ POST /api/oracle/prophesy # Profecía de 13 días
 ## 📄 Licencia
 
 MIT © TuEnergíaMaya — Creado por **Mano Eléctrica Azul** 💙
+
+Fuentes para distinguir sistemas: [Foundation for the Law of Time · Dreamspell/0.0](https://lawoftime.org/decode/) y [Smithsonian NMAI · calendario maya tradicional](https://maya.nmai.si.edu/calendar/calendar-system).
+
+
+### Asistente público y modo local
+El repertorio y cálculo funcionan sin inferencia. Las lecturas locales están identificadas como tales; no inventan datos históricos ni fechas. El chat ofrece lectura ampliada gratuita solamente cuando /v1/status confirma habilitación para Tu Energía Maya y una verificación Turnstile válida, con consentimiento explícito; se transmite solo la consulta actual, no historial o datos de nacimiento. La IA personal conserva su selección independiente. Los modelos y cuotas dependen del servicio, no se incrustan claves de proveedores.

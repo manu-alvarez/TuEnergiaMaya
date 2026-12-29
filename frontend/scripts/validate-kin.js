@@ -25,7 +25,7 @@ const REFERENCE_TABLE = [
   
   // Edge cases: around leap years
   ['2024-02-28', 131, 'Mono', 'Magnético'],       // Día antes de bisiesto 2024
-  ['2024-02-29', 131, 'Mono', 'Magnético'],       // Bisiesto: DEBE dar mismo Kin que Feb 28
+  ['2024-02-29', 0, null, null],       // Bisiesto: DEBE dar mismo Kin que Feb 28
   ['2024-03-01', 132, 'Humano', 'Lunar'],         // Día después de bisiesto
 
   // Kin extremos (verified: 12/21/2012 is widely documented as Kin 207)
@@ -55,6 +55,7 @@ for (const [dateStr, expectedKin, expectedSeal, expectedTone] of REFERENCE_TABLE
   const actualKin = calculateKin(date);
   const config = getKinConfig(actualKin);
   
+  if(expectedKin===0){if(actualKin===0&&config===null){console.log('  ✅ '+dateStr+' → 0.0, sin sello ni tono');passed++;}else failed++;continue;}
   const kinMatch = actualKin === expectedKin;
   const sealMatch = config.seal_name === expectedSeal;
   const toneMatch = config.tone_name === expectedTone || 
@@ -87,7 +88,7 @@ for (let y = 2020; y <= 2030; y++) {
   for (let m = 0; m < 12; m++) {
     for (let d = 1; d <= 28; d++) {
       const k = calculateKin(new Date(y, m, d));
-      if (k < 1 || k > 260) {
+      if ((k < 1 || k > 260) && !(m===1&&d===29&&k===0)) {
         console.log(`  ❌ Rango: ${y}-${m+1}-${d} → Kin ${k} (fuera de 1-260)`);
         rangeOk = false;
         failed++;
@@ -131,11 +132,11 @@ if (consecutiveOk) {
 // Test: Leap day does NOT increment Kin
 const feb28_2024 = calculateKin(new Date(2024, 1, 28));
 const feb29_2024 = calculateKin(new Date(2024, 1, 29));
-if (feb28_2024 === feb29_2024) {
-  console.log('  ✅ Bisiesto 2024: Feb 28 y Feb 29 dan el mismo Kin');
+if (feb28_2024 === 131 && feb29_2024 === 0 && calculateKin(new Date(2024,2,1))===132) {
+  console.log('  ✅ Bisiesto 2024: Feb 28 = Kin 131, Feb 29 = 0.0, Mar 1 = Kin 132');
   passed++;
 } else {
-  console.log(`  ❌ Bisiesto 2024: Feb 28 = Kin ${feb28_2024}, Feb 29 = Kin ${feb29_2024} (deberían ser iguales)`);
+  console.log(`  ❌ Bisiesto 2024: Feb 28 = Kin ${feb28_2024}, Feb 29 = Kin ${feb29_2024} (esperados 131 y 0)`);
   failed++;
 }
 
