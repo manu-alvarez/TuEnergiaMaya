@@ -242,72 +242,32 @@ const isLeapYear = (year) => {
     return (year % 4 === 0 && year % 100 !== 0) || (year % 400 === 0);
 };
 
-// Helper to normalize a date to UTC Noon
-// This avoids timezone issues where midnight might fall into the previous day
-const getNoonUTC = (dateInput) => {
-    const date = new Date(dateInput);
-    // CRITICAL: We use .getFullYear(), .getMonth(), and .getDate() (Local Time)
-    // instead of .getUTCFullYear() etc. to ensure that the Kin calculation
-    // aligns with the user's local calendar day. This means the Kin changes
-    // exactly at local midnight.
-    return new Date(Date.UTC(
-        date.getFullYear(),
-        date.getMonth(),
-        date.getDate(),
-        12, 0, 0, 0
-    ));
+// Calendar contract: civil date, not elapsed local hours. ISO date-only strings
+// are interpreted literally, Date objects as the local civil date they represent.
+export const civilDate = (input) => {
+    let y,m,d;
+    if(typeof input==='string'){
+        const match=/^(\d{4})-(\d{2})-(\d{2})$/.exec(input);
+        if(!match)return null;
+        [,y,m,d]=match.map(Number);
+    }else if(input instanceof Date&&Number.isFinite(input.getTime())){
+        y=input.getFullYear();m=input.getMonth()+1;d=input.getDate();
+    }else return null;
+    if(y<1900||y>9999)return null;
+    const result=new Date(Date.UTC(y,m-1,d));
+    return result.getUTCFullYear()===y&&result.getUTCMonth()===m-1&&result.getUTCDate()===d?result:null;
 };
-
-const countLeapDays = (startUTC, endUTC) => {
-    let count = 0;
-
-    // Determine direction and sorted dates for year extraction
-    const start = startUTC < endUTC ? startUTC : endUTC;
-    const end = startUTC < endUTC ? endUTC : startUTC;
-    const isForward = endUTC >= startUTC;
-
-    // Ensure we work with years from the sorted dates to guarantee correct loop range
-    const year1 = start.getUTCFullYear();
-    const year2 = end.getUTCFullYear();
-
-    for (let year = year1; year <= year2; year++) {
-        if (isLeapYear(year)) {
-            // Feb 29 at Noon UTC for that year
-            const feb29 = new Date(Date.UTC(year, 1, 29, 12, 0, 0));
-            // Check if Feb 29 sits strictly between the start and end interval
-            if (feb29 > start && feb29 <= end) {
-                count++;
-            }
-        }
-    }
-    return isForward ? count : -count;
+const dreamspellDay= date=>{
+    const y=date.getUTCFullYear(), prior=y-1;
+    const skipped=Math.floor(prior/4)-Math.floor(prior/100)+Math.floor(prior/400)+(isLeapYear(y)&&date.getUTCMonth()>1?1:0);
+    return date.getTime()/86400000-skipped;
 };
-
 export const calculateKin = (date) => {
-    // Reference: Jan 22, 2026 (Kin 44) - Stable version from commit 33bc48e
-    // Verified against 13lunas.net (Official user source)
-    // Feb 18, 2026 = Kin 71 (Blue Rhythmic Monkey) ✓
-    const refDate = new Date(Date.UTC(2026, 0, 22, 12, 0, 0, 0));
-    const refKin = 44;
-
-    // Target Date - Normalized from input to UTC Noon
-    // We use local components to ensure the Kin changes at local midnight
-    const targetDate = getNoonUTC(date);
-    if (!Number.isFinite(targetDate.getTime())) return 0;
-    if (targetDate.getUTCMonth()===1&&targetDate.getUTCDate()===29) return 0;
-
-    const diffTime = targetDate.getTime() - refDate.getTime();
-    let diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
-
-    // Dreamspell Rule: Leap days (Feb 29) do not count in the Tzolkin.
-    const leapDaysToSubtract = countLeapDays(refDate, targetDate);
-    diffDays -= leapDaysToSubtract;
-
-    // Modulo arithmetic for Kin (1-260)
-    let kin = (refKin + diffDays) % 260;
-    while (kin <= 0) kin += 260;
-
-    return kin;
+    const target=civilDate(date);
+    if(!target)return null;
+    if(target.getUTCMonth()===1&&target.getUTCDate()===29)return 0;
+    const anchor=new Date(Date.UTC(1987,6,26)); // Kin 34; Foundation for Law of Time
+    return mod(33+dreamspellDay(target)-dreamspellDay(anchor),260)+1;
 };
 
 export const getKinConfig = (kinNumber) => {

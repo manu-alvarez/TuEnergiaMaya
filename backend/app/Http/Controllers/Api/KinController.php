@@ -3,69 +3,43 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Kin;
+use App\Services\DreamspellCalendar;
 use Illuminate\Http\Request;
+use InvalidArgumentException;
 
 class KinController extends Controller
 {
     public function index()
     {
-        return \App\Models\Kin::all();
+        return Kin::all();
     }
 
     public function show($kin_number)
     {
-        return \App\Models\Kin::where('kin_number', $kin_number)->firstOrFail();
+        return Kin::where('kin_number', $kin_number)->firstOrFail();
     }
 
-    public function today()
+    public function today(Request $request)
     {
-        $kinNumber = $this->calculateKinForDate(now());
-        $kin = \App\Models\Kin::where('kin_number', $kinNumber)->first();
-
-        return response()->json([
-            'date' => now()->toDateString(),
-            'kin_number' => $kinNumber,
-            'kin' => $kin
-        ]);
+        $request->validate(['timezone' => 'nullable|timezone']);
+        $timezone = $request->query('timezone') ?? config('app.timezone', 'UTC');
+        return $this->byDate(now($timezone)->toDateString());
     }
 
-    private function calculateKinForDate($date)
+    public function byDate(string $date)
     {
-        // Reference: Jan 14, 2026 is Kin 36 (Yellow Planetary Warrior)
-        $referenceDate = \Carbon\Carbon::parse('2026-01-14')->startOfDay();
-        $referenceKin = 36;
-
-        $currentDate = \Carbon\Carbon::parse($date)->startOfDay();
-        $diff = $referenceDate->diffInDays($currentDate, false);
-
-        // Dreamspell ignores Leap Days (Feb 29)
-        $leapDays = $this->countLeapDaysBetween($referenceDate, $currentDate);
-        $diff -= $leapDays;
-
-        $kin = ($referenceKin + $diff) % 260;
-        if ($kin <= 0)
-            $kin += 260;
-
-        return $kin;
-    }
-
-    private function countLeapDaysBetween($date1, $date2)
-    {
-        $start = $date1->lessThan($date2) ? $date1->copy() : $date2->copy();
-        $end = $date1->lessThan($date2) ? $date2->copy() : $date1->copy();
-        $count = 0;
-
-        $temp = $start->copy();
-        while ($temp->year <= $end->year) {
-            if ($temp->isLeapYear()) {
-                $leapDay = \Carbon\Carbon::create($temp->year, 2, 29);
-                if ($leapDay->between($start, $end)) {
-                    $count++;
-                }
-            }
-            $temp->addYear();
+        try {
+            $kinNumber = DreamspellCalendar::kin($date);
+        } catch (InvalidArgumentException $exception) {
+            return response()->json(['error' => $exception->getMessage()], 422);
         }
 
-        return $date1->lessThan($date2) ? $count : -$count;
+        return response()->json([
+            'date' => $date,
+            'kin_number' => $kinNumber,
+            'kin' => $kinNumber === 0 ? null : Kin::where('kin_number', $kinNumber)->first(),
+            'outside_count' => $kinNumber === 0,
+        ]);
     }
 }

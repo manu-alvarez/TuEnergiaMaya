@@ -68,6 +68,7 @@ function App() {
   const updateKinForDate = (date) => {
     setLoading(true)
     const selectedDate = new Date(date)
+    if(!Number.isFinite(selectedDate.getTime())) {setLoading(false);return;}
     selectedDate.setHours(0, 0, 0, 0)
     const kinNumber = calculateKin(selectedDate)
     const config = getKinConfig(kinNumber)

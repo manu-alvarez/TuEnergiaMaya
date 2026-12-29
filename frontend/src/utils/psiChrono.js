@@ -82,14 +82,9 @@ export const getPsiChrono = (gregorianDate) => {
  * @param {number} kinNumber - Número de Kin (1-260)
  * @returns {boolean}
  */
-export const isGalacticActivationPortal = (kinNumber) => {
-  // Los 52 PAG del Tzolkin (patrón simétrico en la matriz armónica)
-  const GAP_KINS = new Set([
-    1, 20, 22, 39, 43, 44, 50, 51, 58, 64, 69, 72,
-    77, 85, 88, 93, 96, 106, 107, 108, 109, 110, 111, 112, 113,
-    148, 149, 150, 151, 152, 153, 154, 155,
-    165, 168, 173, 176, 184, 189, 192, 197,
-    210, 211, 217, 218, 221, 222, 239, 241, 242, 260
-  ]);
-  return GAP_KINS.has(kinNumber);
-};
+// Same 52 cells as the Frecuencia 107 harmonic module and the PCU-Tzolkin chart:
+// every portal appears three times in the annual Psi-Crono correspondence.
+const portalCounts = Object.values(psiChronoTable).reduce((a,k)=>(a[k]=(a[k]||0)+1,a),{});
+export const GAP_KINS = Object.freeze(Object.keys(portalCounts).map(Number).filter(k=>k>=1&&k<=260&&portalCounts[k]===3).sort((a,b)=>a-b));
+const portalSet=new Set(GAP_KINS);
+export const isGalacticActivationPortal = (kinNumber) => portalSet.has(kinNumber);

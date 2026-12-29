@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use App\Models\Kin;
-use Carbon\Carbon;
+use App\Services\DreamspellCalendar;
 
 class OracleController extends Controller
 {
@@ -42,7 +42,11 @@ class OracleController extends Controller
     public function prophesy(Request $request)
     {
         $request->validate(['kin_number' => 'nullable|integer|between:1,260']);
-        $targetKinNumber = $request->input('kin_number') ?? $this->calculateKinForDate(now());
+        $targetKinNumber = $request->input('kin_number') ?? DreamspellCalendar::kin(now()->toDateString());
+
+        if ($targetKinNumber === 0) {
+            return response()->json(['prophecy' => '0.0 Hunab Ku: día fuera del conteo Dreamspell, sin onda propia.', 'outside_count' => true]);
+        }
 
         $toneIndex = ($targetKinNumber - 1) % 13;
         $wavespellStart = $targetKinNumber - $toneIndex;
@@ -75,29 +79,4 @@ class OracleController extends Controller
         }
     }
 
-    private function calculateKinForDate($date)
-    {
-        $referenceDate = Carbon::create(2026, 1, 22)->startOfDay();
-        $targetDate = Carbon::parse($date)->startOfDay();
-        $daysDiff = $referenceDate->diffInDays($targetDate, false);
-        $leapDays = $this->countLeapDays($referenceDate, $targetDate);
-        $daysDiff -= $leapDays;
-        $kin = (44 + $daysDiff) % 260;
-        while ($kin <= 0)
-            $kin += 260;
-        return $kin;
-    }
-
-    private function countLeapDays($start, $end)
-    {
-        $count = 0;
-        $first = $start->lt($end) ? $start : $end;
-        $last = $start->lt($end) ? $end : $start;
-        for ($year = $first->year; $year <= $last->year; $year++) {
-            $feb29 = Carbon::create($year, 2, 29)->startOfDay();
-            if ($feb29->gt($first) && $feb29->lte($last))
-                $count++;
-        }
-        return $start->lt($end) ? $count : -$count;
-    }
 }

@@ -35,7 +35,7 @@ export const api = {
         return response.data;
     },
     getDailyKin: async () => {
-        const response = await apiInstance.get('/kines/today');
+        const response = await apiInstance.get('/kines/today',{params:{timezone:Intl.DateTimeFormat().resolvedOptions().timeZone}});
         return response.data;
     },
 

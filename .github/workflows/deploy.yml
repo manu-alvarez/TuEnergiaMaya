@@ -37,6 +37,12 @@ jobs:
       - name: Run Kin validation tests
         run: node scripts/validate-kin.js
 
+      - name: Validate Dreamspell calendar contract (JS and PHP)
+        run: |
+          node --test scripts/calendar-contract.test.mjs
+          node scripts/verify-timezone.js
+          php ../backend/tests/dreamspell-contract.php
+
       - name: Build
         run: npm run build
 
