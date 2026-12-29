@@ -43,6 +43,9 @@ jobs:
           node scripts/verify-timezone.js
           php ../backend/tests/dreamspell-contract.php
 
+      - name: Validate public reading consent and contracts (mocked)
+        run: node --test scripts/public-ai.test.mjs scripts/symbolic-readings.test.mjs
+
       - name: Build
         run: npm run build
 

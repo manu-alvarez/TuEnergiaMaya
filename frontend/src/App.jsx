@@ -26,6 +26,7 @@ import { PWAPrompt } from './components/PWAPrompt'
 // Lazy loaded components for Code Splitting
 const Infographic = lazy(() => import('./components/Infographic'))
 const QuintaFuerza = lazy(() => import('./components/QuintaFuerza'))
+const ReadingExpansion = lazy(() => import('./components/ReadingExpansion'))
 const TribeList = lazy(() => import('./components/TribeList'))
 const NatalKinTool = lazy(() => import('./components/NatalKinTool'))
 const ToneList = lazy(() => import('./components/ToneList'))
@@ -444,6 +445,12 @@ function App() {
                     <QuintaFuerza kinData={kinData} />
                   </Suspense>
                 </Box>
+                <Suspense fallback={null}>
+                  <ReadingExpansion key={kinData.kin.number} kind="oracle" label="Lectura del oráculo"
+                    selection={{kinNumber:kinData.kin.number}}
+                    localRead={async()=> (await import('./services/api')).api.getOracleReading(kinData.kin,false)}
+                    personalRead={async()=> (await import('./services/api')).api.getOracleReading(kinData.kin,true)} />
+                </Suspense>
               </Box>
 
               {/* TARJETA PODCAST SPOTIFY */}

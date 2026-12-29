@@ -160,7 +160,7 @@ Explica en 2 o 3 párrafos poéticos, profundos y accesibles cómo se fusionan l
     getArchetypeReading: async (archetype, userKin, usePersonal = false) => {
         try {
             const systemPrompt = `Eres el guardián de la memoria cósmica.
-El usuario (con Kin ${userKin}) quiere conectar con el Arquetipo Galáctico: ${archetype.archetype} (${archetype.hunabKuName}).
+El usuario (con Kin ${userKin}) quiere conectar con el Arquetipo Galáctico: ${archetype.archetype} (${archetype.hunabKuName || archetype.sealName || "Hunab Ku 21"}).
 Poema base del arquetipo: "${archetype.poem}"
 
 Explica en 2 o 3 párrafos con alma, magia y palabras sencillas el sentido y propósito de este arquetipo en su vida.`;
@@ -170,7 +170,7 @@ Explica en 2 o 3 párrafos con alma, magia y palabras sencillas el sentido y pro
                 { role: 'user', content: 'Revélame el propósito de mi arquetipo.' }
             ], 0.7, 3000);
 
-            return {response:`Reflexión simbólica local. ${archetype.archetype} (${archetype.hunabKuName}) puede leerse como una imagen de cualidades y valores. Observa qué partes del poema te resuenan y cómo puedes llevar una de ellas a una acción cotidiana, sin tomar la imagen como una obligación ni como un diagnóstico.`};
+            return {response:`Reflexión simbólica local. ${archetype.archetype} (${archetype.hunabKuName || archetype.sealName || "Hunab Ku 21"}) puede leerse como una imagen de cualidades y valores. Observa qué partes del poema te resuenan y cómo puedes llevar una de ellas a una acción cotidiana, sin tomar la imagen como una obligación ni como un diagnóstico.`};
         } catch (error) {
             if (usePersonal) throw error;
             console.error("Error en Arquetipos", error);

@@ -3,6 +3,7 @@ import { Modal, Backdrop, Fade, Box, Typography, Button, Select, MenuItem, FormC
 import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
 import ModalLayout from './ModalLayout';
 import PersonalAiChoice from './PersonalAiChoice';
+import ReadingExpansion from './ReadingExpansion';
 import { personalAiError } from '../services/personalAi';
 
 const AstroFusionModal = ({ open, onClose, kinData }) => {
@@ -97,6 +98,9 @@ const AstroFusionModal = ({ open, onClose, kinData }) => {
                             </Box>
                         )}
 
+                        {open&&!usePersonal&&zodiacSign&&kinData?.kin&&<ReadingExpansion key={kinData.kin.number+':'+zodiacSign}
+                            kind="astrology" label="Ampliar fusión con IA" selection={{kinNumber:kinData.kin.number,zodiacSign}} allowLocal={false}
+                            localRead={async()=> (await import('../services/api')).api.getAstrologyFusion(kinData.kin,zodiacSign,false)}/>}
                         {isLoading && (
                             <Box sx={{ py: 4, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                                 <CircularProgress sx={{ color: '#00c8ff', mb: 2 }} />

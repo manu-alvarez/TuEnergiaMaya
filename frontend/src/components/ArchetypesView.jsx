@@ -5,6 +5,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
 import archetypesData from '../data/archetypes.json';
 import ModalLayout from './ModalLayout';
+import ReadingExpansion from './ReadingExpansion';
 
 const BASE = import.meta.env.BASE_URL;
 
@@ -230,6 +231,10 @@ const ArchetypesView = ({ onBack, kinData }) => {
                                         {selectedArchetype.fullText}
                                     </Typography>
                                 </Box>
+                                {showReadingModal&&<ReadingExpansion key={selectedArchetype.number+':'+kinData?.kin?.number} kind="archetype" label="Lectura con alma"
+                                    selection={{archetypeNumber:selectedArchetype.number,kinNumber:kinData?.kin?.number}}
+                                    localRead={async()=> (await import('../services/api')).api.getArchetypeReading(selectedArchetype,kinData?.kin?.number||'no seleccionado',false)}
+                                    personalRead={async()=> (await import('../services/api')).api.getArchetypeReading(selectedArchetype,kinData?.kin?.number||'no seleccionado',true)} />}
                                 <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
                                     <Button
                                         onClick={() => setShowReadingModal(false)}

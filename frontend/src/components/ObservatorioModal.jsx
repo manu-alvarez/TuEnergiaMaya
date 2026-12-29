@@ -4,6 +4,7 @@ import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import PublicIcon from '@mui/icons-material/Public';
 import ModalLayout from './ModalLayout';
 import PersonalAiChoice from './PersonalAiChoice';
+import ReadingExpansion from './ReadingExpansion';
 import { hasPersonalAiSession, personalAiError } from '../services/personalAi';
 
 const ObservatorioModal = ({ open, onClose, kinData, onOpenAstro }) => {
@@ -83,6 +84,9 @@ const ObservatorioModal = ({ open, onClose, kinData, onOpenAstro }) => {
                             </Box>
                         )}
 
+                        {open&&!usePersonal&&kinData?.kin&&<ReadingExpansion key={kinData.kin.number} kind="observatory" label="Ampliar observatorio"
+                            selection={{kinNumber:kinData.kin.number}} allowLocal={false}
+                            localRead={async()=> (await import('../services/api')).api.getObservatorio(kinData.kin,false)}/>}
                         <Box sx={{ textAlign: 'center', mb: 1, pt: 3, borderTop: '1px solid rgba(0, 200, 255, 0.2)' }}>
                             <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.7)', mb: 2 }}>
                                 Descubre cómo se entrelaza la Astrología Tradicional con tu Kin Maya.

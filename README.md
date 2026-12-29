@@ -265,3 +265,22 @@ El repertorio y cálculo funcionan sin inferencia. Las lecturas locales están i
 
 ### Contrato Dreamspell unificado
 Fecha civil literal YYYY-MM-DD, 1900–9999, sin normalización de fechas imposibles, independiente de zona horaria. 29/02 = 0.0 Hunab Ku sin sello ni tono; no se pierde el Kin del 25/07, que sí es día de la cuenta de 260 aunque sea Día Fuera del Tiempo en 13 Lunas. Referencia primaria **26/07/1987 = Kin 34**, **26/07/2026 = 229**, **26/07/2027 = 74**: [Foundation, 13 Moon year](https://www.lawoftime.org/pdfs/Galactic-Handbook-and-Synchronized-Meditations-print.pdf#page=48). PAG: 52 portales simétricos derivados de la misma tabla Psi-Crono que Frecuencia 107; [Book of Kin](https://www.lawoftime.org/timeshipearth/bookofkin.html) y [PCU-Tzolkin](https://www.lawoftime.org/pdfs/PCU-Tzolkin.pdf). Tanto frontend como backend Laravel respetan el contrato (backend fuente, no desplegado).
+
+
+### Lecturas simbólicas ampliadas
+
+Las lecturas de Quinta Fuerza, Observatorio, Fusión Astrológica y Arquetipos conservan
+los cálculos y textos locales. En la misma interfaz puede solicitarse una ampliación
+voluntaria con la IA pública gratuita cuando su estado está habilitado. Cada envío
+requiere selección, consentimiento y un token Turnstile de un uso; solo se transmite
+el Kin simbólico recalculado y, si procede, el signo/arquetipo seleccionado. No se
+envían fechas, datos personales ni historial. Una cuota agotada o un error muestra
+la reflexión local etiquetada, sin recurrir silenciosamente a otra IA. El modo
+DeepSeek personal sigue siendo explícito e independiente donde ya existe.
+
+El Observatorio genera analogías temáticas: no dispone de búsqueda histórica
+verificada por el gateway de texto; no atribuye coincidentes de nacimiento ni
+noticias sin fuentes. Para recuperar esa investigación factual se requiere un
+catálogo biográfico contrastado o una herramienta de búsqueda autorizada.
+
+Validación sin consumo de IA: `cd frontend && node --test scripts/public-ai.test.mjs scripts/symbolic-readings.test.mjs`.
