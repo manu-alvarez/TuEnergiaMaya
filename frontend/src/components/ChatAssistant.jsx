@@ -16,7 +16,7 @@ import ChatIcon from '@mui/icons-material/Chat';
 import api from '../services/api';
 import PersonalAiChoice from './PersonalAiChoice';
 import PublicAiChoice from './PublicAiChoice';
-import {sendPublicReflection} from '../services/publicAi.js';
+import {sendPublicReflectionResponse,sharedReady} from '../services/publicAi.js';
 import { personalAiError } from '../services/personalAi';
 
 const ChatAssistant = ({ kinData }) => {
@@ -25,6 +25,7 @@ const ChatAssistant = ({ kinData }) => {
     const [usePublic,setUsePublic]=useState(false);
     const [publicToken,setPublicToken]=useState('');
     const [resetPublic,setResetPublic]=useState(0);
+    const [sharedConsent,setSharedConsent]=useState(false);const [publicStatus,setPublicStatus]=useState(null);
     const welcome = [{ id: 1, text: "¡Hola! Soy el Guardián de Tu Energía Maya. Pregúntame lo que necesites sobre sabiduría maya.", sender: 'assistant' }];
     // Keep distinct conversation histories. Switching providers never transfers past messages.
     const [publicMessages, setPublicMessages] = useState(welcome);
@@ -53,7 +54,7 @@ const ChatAssistant = ({ kinData }) => {
             sender: 'user'
         };
         setMessages(prev => [...prev, userMsg]);
-        const queryText = inputText;
+        const queryText = inputText; const permitShared=sharedConsent&&sharedReady(publicStatus); setSharedConsent(false);
         setInputText("");
         setIsLoading(true);
 
@@ -83,7 +84,7 @@ const ChatAssistant = ({ kinData }) => {
             }
 
             const response = usePublic&&!usePersonal
-                ? {response:await sendPublicReflection(queryText,publicToken,true)}
+                ? await sendPublicReflectionResponse(queryText,publicToken,true,fetch,{status:publicStatus,sharedConsent:permitShared}).then(r=>({response:r.text+(r.model?'\n\nModelo: '+r.model:'')}))
                 : await api.askAssistant(queryText, cleanHistory, context, usePersonal);
             const data = response;
 
@@ -138,18 +139,18 @@ const ChatAssistant = ({ kinData }) => {
                                 ASISTENTE MAYA
                             </Typography>
                         </Box>
-                        <IconButton size="small" onClick={() => setIsOpen(false)} sx={{ color: 'white', position: 'absolute', right: 8 }}>
+                        <IconButton size="small" onClick={() => {setIsOpen(false);setSharedConsent(false)}} sx={{ color: 'white', position: 'absolute', right: 8 }}>
                             <CloseIcon fontSize="small" />
                         </IconButton>
                     </Box>
 
                     <PersonalAiChoice compact selected={usePersonal} disabled={isLoading} onChange={(value) => {
                         if (value !== usePersonal) setInputText("");
-                        if(value)setUsePublic(false);
+                        if(value){setUsePublic(false);setSharedConsent(false);}
                         setUsePersonal(value);
                     }} />
 
-                    {!usePersonal&&<PublicAiChoice open={isOpen} disabled={isLoading} selected={usePublic} onSelect={setUsePublic} onToken={setPublicToken} reset={resetPublic}/>}
+                    {!usePersonal&&<PublicAiChoice open={isOpen} disabled={isLoading} selected={usePublic} onSelect={v=>{setUsePublic(v);setSharedConsent(false)}} onToken={setPublicToken} reset={resetPublic} allowShared={true} sharedConsent={sharedConsent} onSharedConsent={setSharedConsent} onStatus={setPublicStatus}/>}
                     {/* Messages Body */}
                     <Box sx={{ flex: 1, overflowY: 'auto', p: 2, display: 'flex', flexDirection: 'column', gap: 2 }}>
                         {messages.map((msg) => (
@@ -190,7 +191,7 @@ const ChatAssistant = ({ kinData }) => {
                             size="small"
                             placeholder="Escribe tu mensaje..."
                             value={inputText}
-                            onChange={(e) => setInputText(e.target.value)}
+                            onChange={(e) => {setInputText(e.target.value);setSharedConsent(false)}}
                             onKeyPress={(e) => e.key === 'Enter' && handleSend()}
                             disabled={isLoading}
                             variant="outlined"
